@@ -20,22 +20,22 @@ class LineSegmentChain(Chain):
     def __repr__(self):
         return f"{type(self)}({len(self._curves)} curves: {[line.__repr__() for line in self._curves[:2]]}...)"
 
-    def append(self, line2: Line):
+    def append(self, new_curve: Line):
         if self._curves:
-            line1 = self._curves[-1]
+            line = self._curves[-1]
 
             # Assert continuity
-            if abs(line1.end - line2.start) > TOLERANCES['input']:
+            if abs(line.end - new_curve.start) > TOLERANCES['input']:
                 warnings.warn(f"The end of the last line is different from the start of the new line"
-                              f" |{line1.end} - {line2.start}| >= {TOLERANCES['input']}")
+                              f" |{line.end} - {new_curve.start}| >= {TOLERANCES['input']}")
 
             # Join lines
-            line2.start = line1.end
+            new_curve.start = line.end
 
-        self._curves.append(line2)
+        self._curves.append(new_curve)
 
     @staticmethod
-    def clockwise(line_chains: List[LineSegmentChain]) -> bool | None:
+    def clockwise(line_chains: list[Chain]) -> bool | None:
         """
         Return true when line chain rotates clockwise
 
@@ -46,7 +46,7 @@ class LineSegmentChain(Chain):
         if line_chains:
             for line_chain in line_chains:
                 for line in line_chain:
-                    if leftmost_line == None or leftmost_line.start.x > line.start.x:
+                    if leftmost_line is None or leftmost_line.start.x > line.start.x:
                         leftmost_line = line
 
         if leftmost_line is not None:

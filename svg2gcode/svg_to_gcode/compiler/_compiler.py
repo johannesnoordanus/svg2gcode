@@ -234,14 +234,16 @@ class Compiler:
             return False
 
         # check file extentions
-        suffixes = '.svg,.vect'
+        if Path(svg_file_name).suffix == Path(file_name).suffix:
+            logger.error("Input extension is same as output extension, exit ...")
+            sys.exit(1)
+
+        suffixes = '.svg,.xml'
         if not ext_check(suffixes, svg_file_name):
-            logger.error(f"Error: unknown input file extension '{Path(svg_file_name).suffix}', vector file extension should be one of '{suffixes}', exit ...")
-            sys.exit(1)
-        suffixes = '.gc,.gcode'
+            logger.warning(f"Unknown input file extension '{Path(svg_file_name).suffix}', Scalable Vector Graphics file extensions usually are: '{suffixes}'")
+        suffixes = '.gc,.gcode,.gco,.g,.nc,.cnc'
         if not ext_check(suffixes, file_name):
-            logger.error(f"Error: unknown output file extension '{Path(file_name).suffix}', gcode file extension should be one of '{suffixes}', exit ...")
-            sys.exit(1)
+            logger.warning(f"Unknown output file extension '{Path(file_name).suffix}', gcode file extensions extensions usually are: '{suffixes}'")
 
 	# generate gcode for 'path' and 'image' svg tags (calculate bbox)
         # results accumulate in:
@@ -726,7 +728,7 @@ class Compiler:
         Generates gcode for images and stroke and fill of paths.
         """
 
-        def correct_fill_lines(delta_chain: LineSegmentChain, fill_lines: list[list[tuple(float,float),tuple(float,float)]]):
+        def correct_fill_lines(delta_chain: LineSegmentChain, fill_lines: list[list[tuple[float,float],tuple[float,float]]]):
             """
             Correct fill line boundaries to account for stroke_width.
             """
@@ -926,12 +928,12 @@ class Compiler:
 
                 # assume style info is the same for paths with the same id
                 (stroke_width,
-                 stroke_color,
-                 stroke_alpha,
+                 _unused,
+                 _unused,
                  fill_color,
                  fill_alpha,
                  fill_rule,
-                 style_pathcut) = get_style_info_of_line_chain(path_curves[name_id][0])
+                 _unused) = get_style_info_of_line_chain(path_curves[name_id][0])
 
                 if fill_color is not None and len(fill_color):
                     # Get fill alpha channel (opacity)
@@ -1021,9 +1023,9 @@ class Compiler:
             (stroke_width,
              stroke_color,
              stroke_alpha,
-             fill_color,
-             fill_alpha,
-             fill_rule,
+             _unused,
+             _unused,
+             _unused,
              style_pathcut) = get_style_info_of_line_chain(path_curves[name_id][0])
 
             if (style_pathcut is not None and style_pathcut == 'true') or self.settings["pathcut"]:
@@ -1173,4 +1175,3 @@ class Compiler:
 
             # Render 'stroke' attribute
             render_stroke_attribute(path_curves, name_id, boundingbox)
-
