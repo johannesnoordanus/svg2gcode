@@ -23,6 +23,9 @@ from PIL import Image
 import numpy as np
 import numpy.typing as npt
 
+from image2gcode.boundingbox import Boundingbox # type: ignore[import-untyped]
+from image2gcode.image2gcode import Image2gcode # type: ignore[import-untyped]
+
 from svg2gcode.svg_to_gcode.compiler.interfaces import Interface
 from svg2gcode.svg_to_gcode.geometry import Curve
 from svg2gcode.svg_to_gcode.geometry import Line, LineSegmentChain, Vector, RasterImage
@@ -34,8 +37,6 @@ from svg2gcode.svg_to_gcode.svg_parser import NAMESPACES, ElementTreeParent
 
 from svg2gcode import __version__
 
-from image2gcode.boundingbox import Boundingbox # type: ignore[import-untyped]
-from image2gcode.image2gcode import Image2gcode # type: ignore[import-untyped]
 
 class OnceFilter(logging.Filter):
     """log same messages only once"""
@@ -125,6 +126,8 @@ class Compiler:
         self.body: list[str] = []
         # image gcode
         self.gcode: list[str] = []
+        # outline gcode
+        self.outline_gcode: list[str] = []
 
     def gcode_file_header(self):
         """
@@ -271,7 +274,7 @@ class Compiler:
             image_file_name = file_name.rsplit('.',1)[0] + "_images." + file_name.rsplit('.',1)[1]
             if len(self.gcode) == 0:
                 if self.settings["splitfile"]:
-                    logger.warning(f"No images to draw, nothing to write to '{image_file_name}', skipping")
+                    logger.warning(f"Option 'splitfile' is set, but no images in vector file!")
             else:
                 if self.settings["splitfile"]:
                     # emit image objects to <filename>_images.<gcext>
@@ -285,8 +288,19 @@ class Compiler:
                         file.write((self.gcode_file_header() if len(self.body) == 0 else "") + '\n' +  self.compile_images() + '\n' + footer)
                         logger.info(f"Added image drawings to '{file_name}'")
 
-            if len(self.body) > 0 or len(self.gcode) > 0:
+            if self.settings["outline"]:
+                if len(self.outline_gcode) > 0:
+                    outline_file_name = file_name.rsplit('.',1)[0] + "_outline." + file_name.rsplit('.',1)[1]
+                    with open(outline_file_name, 'w') as file:
+                        file.write('\n'.join(self.outline_gcode))
+                        logger.info(f"Outline written to '{outline_file_name}'")
+                else:
+                    logger.info(f"Option path 'outline' is set, but no gcode generated!")
+
+
+            if len(self.body) > 0 or len(self.gcode) > 0 or len(self.outline_gcode) > 0:
                 logger.info(f"Engrave and cutting area: (lower-left:upper-right){self.boundingbox} in {self.settings['unit']}")
+
 
     def append_line_chain(self, line_chain: LineSegmentChain, step: float, color: int | None = None, speed: int | None = None):
         """
@@ -762,7 +776,7 @@ class Compiler:
             """
             Render - generate gcode for - a path of certain 'width'.
             """
-
+            nonlocal all_emitted_chains
             # A path can be an 'engraving' or a 'cut'.
             for step in steps:      # step 'width'
                 if step:
@@ -772,6 +786,9 @@ class Compiler:
                     # Note that append_line_chain generates a path cut when inverse_bw and speed are set to None.
                     self.append_line_chain(delta_chain, step, color, speed)
 
+                    # needed for outline
+                    all_emitted_chains.append(delta_chain)
+
                     # update boundingbox of this 'name_id'
                     for line in delta_chain:
                         boundingbox.update(line.start)
@@ -779,6 +796,10 @@ class Compiler:
                 else:
                     # Note that append_line_chain generates a path cut when inverse_bw and speed are set to None.
                     self.append_line_chain(line_chain, 0, color, speed)
+
+                    # needed for outline
+                    all_emitted_chains.append(line_chain)
+
                     # update boundingbox of this 'name_id'
                     for line in line_chain:
                         boundingbox.update(line.start)
@@ -877,21 +898,22 @@ class Compiler:
                             steps.append(round(-delta * pixel_size, self.precision))
             return steps
 
-        def get_all_intersections(path_curves, y: float, lefttoright: bool, steps: list[float]) -> list[tuple[Line,int]]:
+        def get_all_intersections(paths: list[LineSegmentChain], y: float, lefttoright: bool, steps: list[float] | None) -> list[tuple[Line,int]]:
             """
             Get all intersections of paths for this 'y'
             """
             intersections_info = []
 
-            clockwise = LineSegmentChain.clockwise(path_curves)
+            clockwise = LineSegmentChain.clockwise(paths)
 
-            for line_chain in path_curves:
+            for line_chain in paths:
                 if line_chain.chain_size() == 0:
                     # logger.warning("Attempted to parse empty LineChain")
                     continue
 
-                # offset the linechain inwards
-                line_chain = LineSegmentChain.delta_chain(line_chain, min(steps) if clockwise else max(steps))
+                if steps is not None:
+                    # offset the linechain inwards
+                    line_chain = LineSegmentChain.delta_chain(line_chain, min(steps) if clockwise else max(steps))
 
                 # Calculate all intersections of lines with this horizontal line y
                 for line in line_chain:
@@ -908,23 +930,11 @@ class Compiler:
             return intersections_info
 
 
-        def render_fill_attribute(path_curves: dict[str, LineSegmentChain], name_id: str, boundingbox: Boundingbox):
+        def render_fill_attribute(named_paths: dict[str, list[LineSegmentChain]], name_id: str, boundingbox: Boundingbox):
             # Render svg 'fill' attribute
 
             if not self.settings["nofill"]:
                 # fill a path
-
-                for curve, _ in enumerate(path_curves[name_id]):
-                    # catternate all segmented lines and skip 'non move' lines
-                    path_curves[name_id][curve] = straighten_line_chain(path_curves[name_id][curve])
-                    # update boundingbox for this 'name_id'
-                    for line in path_curves[name_id][curve]:
-                        boundingbox.update(line.start)
-                        boundingbox.update(line.end)
-
-                # get bounding box info from the path border
-                lowerleft = boundingbox.get().lowerleft
-                upperright = boundingbox.get().upperright
 
                 # assume style info is the same for paths with the same id
                 (stroke_width,
@@ -933,7 +943,7 @@ class Compiler:
                  fill_color,
                  fill_alpha,
                  fill_rule,
-                 _unused) = get_style_info_of_line_chain(path_curves[name_id][0])
+                 _unused) = get_style_info_of_line_chain(named_paths[name_id][0])
 
                 if fill_color is not None and len(fill_color):
                     # Get fill alpha channel (opacity)
@@ -943,6 +953,18 @@ class Compiler:
                         rgba = css_color.parse_css_color(fill_color)
                         if len(rgba) == 4:
                             fill_alpha = rgba[3]
+
+                    for curve, _ in enumerate(named_paths[name_id]):
+                        # catternate all segmented lines and skip 'non move' lines
+                        named_paths[name_id][curve] = straighten_line_chain(named_paths[name_id][curve])
+                        # update boundingbox for this 'name_id'
+                        for line in named_paths[name_id][curve]:
+                            boundingbox.update(line.start)
+                            boundingbox.update(line.end)
+
+                    # get bounding box info from the path border
+                    lowerleft = boundingbox.get().lowerleft
+                    upperright = boundingbox.get().upperright
 
                     # engrave values
                     # set inversed b&w value (and apply alpha channel, when available)
@@ -977,7 +999,7 @@ class Compiler:
                         for y in np.arange(round(lowerleft.y, self.precision), round(upperright.y, self.precision), pixel_size):
 
                             # get intersection info of paths with line 'y'
-                            intersections_info = get_all_intersections(path_curves[name_id], y, lefttoright, steps)
+                            intersections_info = get_all_intersections(named_paths[name_id], y, lefttoright, steps)
 
                             # draw fill lines
                             prev_x = 0.0
@@ -1015,7 +1037,7 @@ class Compiler:
                         # append gcode
                         self.body.extend(code)
 
-        def render_stroke_attribute(path_curves: dict[str, LineSegmentChain], name_id: str, boundingbox: Boundingbox):
+        def render_stroke_attribute(named_paths: dict[str, list[LineSegmentChain]], name_id: str, boundingbox: Boundingbox):
             # Render 'stroke' attribute
             steps = []
 
@@ -1026,13 +1048,13 @@ class Compiler:
              _unused,
              _unused,
              _unused,
-             style_pathcut) = get_style_info_of_line_chain(path_curves[name_id][0])
+             style_pathcut) = get_style_info_of_line_chain(named_paths[name_id][0])
 
             if (style_pathcut is not None and style_pathcut == 'true') or self.settings["pathcut"]:
                 # cut path
                 self.body.extend([f"\n; cut path (pathcut set) '{name_id}'"])
                 # set laser power and fan when 'on' or 'engrave'
-                for line_chain in path_curves[name_id]:
+                for line_chain in named_paths[name_id]:
                     # catternate lines and remove all 'non move' lines.
                     line_chain = straighten_line_chain(line_chain)
 
@@ -1042,7 +1064,7 @@ class Compiler:
                     render_pathwidth(line_chain, [0], None, None, boundingbox)
 
                 self.body.extend([f"\n; end cut path '{name_id}'\n"])
-            elif stroke_color is not None and len(stroke_color):
+            elif stroke_color is not None and len(stroke_color) > 0:
                 # Get stroke alpha channel (opacity)
                 # stroke opacity attribute overrides rgba property
                 if stroke_alpha is None:
@@ -1069,7 +1091,7 @@ class Compiler:
                         if cutpath:
                             # color_coded set cut path for this stroke_color
                             self.body.extend([f"\n; --color_coded cut path '{name_id}' (with stroke color '{stroke_color}')"])
-                            for line_chain in path_curves[name_id]:
+                            for line_chain in named_paths[name_id]:
                                 # catternate lines and remove all 'non move' lines.
                                 line_chain = straighten_line_chain(line_chain)
 
@@ -1085,7 +1107,7 @@ class Compiler:
                                 steps = get_steps(stroke_width)
 
                                 self.body.extend([f"\n; --color_coded: engrave path '{name_id}' with stroke color '{stroke_color}'"])
-                                for line_chain in path_curves[name_id]:
+                                for line_chain in named_paths[name_id]:
                                     # catternate lines and remove all 'non move' lines.
                                     line_chain = straighten_line_chain(line_chain)
 
@@ -1107,7 +1129,7 @@ class Compiler:
 
                     # color_coded isn't set: engrave path with stroke color
                     self.body.extend([f"\n; engrave path (default) '{name_id}' with stroke color '{stroke_color}'"])
-                    for line_chain in path_curves[name_id]:
+                    for line_chain in named_paths[name_id]:
                         # catternate lines and remove all 'non move' lines.
                         line_chain = straighten_line_chain(line_chain)
 
@@ -1121,12 +1143,84 @@ class Compiler:
                 logger.warning(f"cannot engrave path '{name_id}': no stroke color set")
                 self.body.extend([f"\n; cannot engrave path '{name_id}': no stroke color set"])
 
+        def render_outline(all_chains:list[LineSegmentChain]):
+            """
+            Render outline of all rendered paths. Render fill and stroke must precede this
+             to set the bounding box and all rendered chains.
+            all_chains: all rendered paths
+            """
+
+            # get bounding box info from the rendered paths
+            lowerleft = self.boundingbox.get().lowerleft
+            upperright = self.boundingbox.get().upperright
+
+#command += f" S{self._current_laser_power}"
+#        # add movement speed (Feed rate) parameter when cutting speed changes
+#        if self._current_speed != self._next_speed:
+#            self._current_speed = self._next_speed
+#            command += f" F{self._current_speed}"
+
+            left_outline = []
+            right_outline = []
+            outline_code = []
+
+            # for all lines y in the boundinx box
+            for y in np.arange(round(lowerleft.y, self.precision), round(upperright.y, self.precision), pixel_size):
+
+                # get intersection info of paths with line 'y'
+                intersections_info = get_all_intersections(all_chains, y, True, None)
+
+                # left and right outermost contour
+                if intersections_info:
+                    # get leftmost x,y of this line
+                    left_outline.append((intersections_info[0][0], y))
+
+                    # get rightmost x,y of this line
+                    right_outline.append((intersections_info[-1][0], y))
+
+            # now generate gcode for the outline
+            if left_outline or right_outline:
+                outline_code += [ "\n; start outline\n",
+                                  self.interface.set_unit(self.settings["unit"]),
+                                  'M3' if self.settings["laser_mode"] == "constant" else 'M4',
+                                  "S4",
+                                  f"F{self.settings['image_movement_speed']}" ]
+            if left_outline:
+                # goto start of left outline
+                outline_code += [self.interface.rapid_move(left_outline[0][0], left_outline[0][1])]
+
+                # draw rest of the left outline
+                for outline in left_outline[1:]:
+                    # fill line
+                    outline_code += [self.interface.linear_move(outline[0],outline[1])]
+
+            if right_outline:
+                right_outline.reverse()
+                if not left_outline:
+                    # goto start of right outline
+                    outline_code += [self.interface.rapid_move(right_outline[0][0], right_outline[0][1])]
+                    right_outline = right_outline[1:]
+
+                # draw right outline
+                for outline in right_outline:
+                    # fill line
+                    outline_code += [self.interface.linear_move(outline[0],outline[1])]
+
+                if left_outline and left_outline[0] != right_outline[-1]:
+                    outline_code += [self.interface.linear_move(left_outline[0][0],left_outline[0][1])]
+
+            if left_outline or right_outline:
+                outline_code += ["\n; end outline\n"]
+                # append gcode
+                self.outline_gcode.extend(outline_code)
+
         #
         # Main append_curves
         #
 
-        path_curves: dict[str, LineSegmentChain] = {}
+        named_paths: dict[str, LineSegmentChain] = {}
         pixel_size = float(self.settings["pixel_size"])
+        all_emitted_chains: list[LineSegmentChain] = []
 
         # depending on the curve type generate gcode for images and paths
         for curve in curves:
@@ -1149,8 +1243,8 @@ class Compiler:
                 if curve.path_attrib and 'id' in curve.path_attrib:
                     curve_name_id = curve.path_attrib['id']
 
-                if curve_name_id not in path_curves:
-                    path_curves[curve_name_id] = []
+                if curve_name_id not in named_paths:
+                    named_paths[curve_name_id] = []
 
                 line_chain = LineSegmentChain()
                 # approximate curve
@@ -1158,20 +1252,23 @@ class Compiler:
                 line_chain.extend(approximation)
 
                 # stitch chains when the next chain starts at the end of the previous chain
-                if len(path_curves[curve_name_id]) and path_curves[curve_name_id][-1].get(-1).end == line_chain.get(0).start:
-                    path_curves[curve_name_id][-1].extend(line_chain)
+                if len(named_paths[curve_name_id]) and named_paths[curve_name_id][-1].get(-1).end == line_chain.get(0).start:
+                    named_paths[curve_name_id][-1].extend(line_chain)
                 else:
                     # add line segments to curves having this id
-                    path_curves[curve_name_id].append(line_chain)
+                    named_paths[curve_name_id].append(line_chain)
 
         # Emit fill and stroke for all paths (organized by name id)
-        for name_id in path_curves:
+        for name_id in named_paths:
             # set a boundingbox per 'name_id'
             boundingbox = Boundingbox()
 
-            # note that render_fill below emits code in 'global' code
             # Render 'fill' attribute
-            render_fill_attribute(path_curves, name_id, boundingbox)
+            render_fill_attribute(named_paths, name_id, boundingbox)
 
             # Render 'stroke' attribute
-            render_stroke_attribute(path_curves, name_id, boundingbox)
+            render_stroke_attribute(named_paths, name_id, boundingbox)
+
+        # render outline ('all_emitted_chains' is set by fill and stroke above)
+        if self.settings["outline"]:
+            render_outline(all_emitted_chains)

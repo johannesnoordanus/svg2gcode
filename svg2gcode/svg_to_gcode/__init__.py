@@ -44,6 +44,7 @@ SETTING 	= {
     "pixel_size",               # float                 sets image pixel size (in mm)
     "showimage",                # boolean               show image used for conversion to gcode
     "splitfile",                # boolean               return SVG path objects to <filename>.<gcext> and SVG image objects to <filename>_images.<gcext>
+    "outline",                  # boolean               return outline of SVG path objects to <filename>_outline.<gcext>
     "pathcut",                  # boolean               always cut SVG path objects! use laser_power setting
     "nofill",                   # boolean               ignore SVG fill attribute
     "color_coded",              # string                color of path determines whether it is a cut or engrave
@@ -80,6 +81,7 @@ DEFAULT_SETTING 	= {
     "pixel_size":               0.1,            # laser kerf is mostly < 0.1mm
     "showimage":                False,          # default image is not shown
     "splitfile":                False,          # SVG path and image objects are emitted to one file: <filename>.<gcext>
+    "outline":                  False,          # outline of SVG path objects is emitted to: <filename>_outline.<gcext>
     "pathcut":                  False,          # always cut SVG path objects! use laser_power setting
     "nofill":                   False,          # ignore SVG fill attribute
     "color_coded":              str,            # color of path determines whether it is a cut or engrave
@@ -125,7 +127,7 @@ def check_setting(setting: dict[str,Any] | None = None) -> bool:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {UNITS}")
         if key == "distance_mode" and setting[key] not in DISTANCEMODE:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {DISTANCEMODE}")
-        if key in {"showimage","splitfile","pathcut","nofill","image_showoverscan"} and setting[key] not in {True,False}:
+        if key in {"showimage","splitfile","outline","pathcut","nofill","image_showoverscan"} and setting[key] not in {True,False}:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {{True,False}}")
         if key == "fan" and setting[key] not in FAN:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {FAN}")

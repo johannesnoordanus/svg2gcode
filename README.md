@@ -12,7 +12,10 @@ This all from one command.
 --
 
 Exciting times as I have discovered that deep black laser engravings are possible on polished (stainless)steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - beam laser. Settings: speed 200mm/min and intensity 1000 (full power).<br>
-I can get incredible detail in text and have good images.
+I can get incredible detail in text and excellent image quality.
+
+### Latest version 4.1.3
+Added option ```--outline``` to generate an outline of the drawings specified by the *.svg* file. This can be used to mark the exact position of the piece to engrave.
 
 ### Version 4.1 is out now!
 **svg2gcode 4.1** has improved control over the gcode end result.<br>Option ```--origin machine-x machine-y``` now sets the *lower left* of the engraving and cutting area to the machine location indicated. When set to *0 0* the engraving and cutting area will be immediately above the machine x axis and immediately to the right of the machine y axis which makes it easy to place the object to engrave.<br>
@@ -242,12 +245,11 @@ Some linux distributions use a managed environment in which you cannot install p
 
 ### Usage:
 ```
-vg2gcode --help                                       
 usage: runsvg2gcode [-h] [--showimage] [--pixelsize <default:0.1>] [--imagespeed <default:800>] [--cuttingspeed <default:1000>] [--imagepower <default:300>]
                     [--poweroffset <default:0>] [--cuttingpower <default:850>] [--passes <default:1>] [--pass_depth <default:0>] [--rapidmove <default:10>]
                     [--noise <default:0>] [--overscan <default:0>] [--showoverscan] [--constantburn | --no-constantburn] [--selfcenter] [--origin origin-x origin-y]
-                    [--scale factor-x factor-y] [--rotate <default:0>] [--splitfile] [--pathcut] [--nofill] [--fillrule <default:"nonzero">] [--xmaxtravel <default:300>]
-                    [--ymaxtravel <default:400>] [--color_coded <default:"">] [--fan <default:"off">] [-V]
+                    [--scale factor-x factor-y] [--rotate <default:0>] [--splitfile] [--outline] [--pathcut] [--nofill] [--fillrule <default:"nonzero">]
+                    [--xmaxtravel <default:300>] [--ymaxtravel <default:400>] [--color_coded <default:"">] [--fan <default:"off">] [-V]
                     svg gcode
 
 Convert svg to gcode for GRBL v1.1 compatible diode laser engravers.
@@ -289,7 +291,8 @@ options:
                         scale svg with (factor-x,factor-y) (default not set)
   --rotate <default:0>  number of degrees to rotate
   --splitfile           split gcode output of SVG path and image objects
-  --pathcut             alway cut SVG path objects! (uses --cuttingpower)
+  --outline             generate outline of SVG path objects
+  --pathcut             alway cut SVG path objects! (use laser power set with option --cuttingpower)
   --nofill              ignore SVG fill attribute
   --fillrule <default:"nonzero">
                         set fill rule to [nonzero|evenodd]
