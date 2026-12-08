@@ -20,6 +20,12 @@ class Gcode(Interface):
     warn_nr = 0
 
     def __init__(self):
+        self.init_state()
+        self._machine_params = None
+        # Round outputs to the same number of significant figures as the operational tolerance.
+        self.precision = abs(round(math.log(TOLERANCES["operation"], 10)))
+
+    def init_state(self):
         self.position = None
         self._next_speed = None
         self._current_speed = None
@@ -29,11 +35,7 @@ class Gcode(Interface):
         self._laser_mode_changed = True
         self._bounding_box = None
         self._unit = None
-        self._machine_params = None
         self._fan_state = "M9"          # fan is off
-
-        # Round outputs to the same number of significant figures as the operational tolerance.
-        self.precision = abs(round(math.log(TOLERANCES["operation"], 10)))
 
     def set_machine_parameters(self, params):
         self._machine_params = params
@@ -179,7 +181,6 @@ class Gcode(Interface):
         return f"{new_mode}"
 
     def set_laser_power(self, power, fan_on = True):
-        print("laser power!")
         if power < 0 or power > 1:
             raise ValueError(f"{power} is out of bounds. Laser power must be given between 0 and 1. "
                              f"The interface will scale it correctly.")

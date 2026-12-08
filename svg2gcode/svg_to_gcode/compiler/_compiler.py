@@ -1154,15 +1154,14 @@ class Compiler:
             lowerleft = self.boundingbox.get().lowerleft
             upperright = self.boundingbox.get().upperright
 
-#command += f" S{self._current_laser_power}"
-#        # add movement speed (Feed rate) parameter when cutting speed changes
-#        if self._current_speed != self._next_speed:
-#            self._current_speed = self._next_speed
-#            command += f" F{self._current_speed}"
-
+            # init
             left_outline = []
             right_outline = []
             outline_code = []
+
+            # avoid accidents using outline!
+            if 'S' in self.settings['outline'] and self.settings['outline']['S'] > 10:
+                logger.warning(f"Outline has a high power value of {self.settings['outline']['S']}, could be unsafe to work with!")
 
             # for all lines y in the boundinx box
             for y in np.arange(round(lowerleft.y, self.precision), round(upperright.y, self.precision), pixel_size):
@@ -1180,37 +1179,47 @@ class Compiler:
 
             # now generate gcode for the outline
             if left_outline or right_outline:
-                outline_code += [ "\n; start outline\n",
-                                  self.interface.set_unit(self.settings["unit"]),
-                                  'M3' if self.settings["laser_mode"] == "constant" else 'M4',
-                                  "S4",
-                                  f"F{self.settings['image_movement_speed']}" ]
-            if left_outline:
-                # goto start of left outline
-                outline_code += [self.interface.rapid_move(left_outline[0][0], left_outline[0][1])]
 
-                # draw rest of the left outline
-                for outline in left_outline[1:]:
-                    # fill line
-                    outline_code += [self.interface.linear_move(outline[0],outline[1])]
+                # gcode interface is statefull: reset
+                self.interface.init_state()
 
-            if right_outline:
-                right_outline.reverse()
-                if not left_outline:
-                    # goto start of right outline
-                    outline_code += [self.interface.rapid_move(right_outline[0][0], right_outline[0][1])]
-                    right_outline = right_outline[1:]
+                outline_code += [f"\n; start outline loop #{self.settings['outline']['R'] if 'R' in self.settings['outline'] else 1} times",
+                                 f"{self.interface.set_unit(self.settings['unit'])}",
+                                 f"{self.interface.set_movement_speed(self.settings['outline']['F'] if 'F' in self.settings['outline'] else self.settings['image_movement_speed'])}",
+                                 f"{self.interface.set_laser_mode(self.settings["laser_mode"])}",
+                                 f"{self.interface.set_laser_power_value(self.settings['outline']['S'] if 'S' in self.settings['outline'] else 5,False)}" ]
+            # loop outline code
+            for loop in range(self.settings['outline']['R'] if 'R' in self.settings['outline'] else 1):
 
-                # draw right outline
-                for outline in right_outline:
-                    # fill line
-                    outline_code += [self.interface.linear_move(outline[0],outline[1])]
+                outline_code += [ f"\n; outline loop #{loop}" ]
+                if left_outline:
+                    # goto start of left outline
+                    outline_code += [self.interface.rapid_move(left_outline[0][0], left_outline[0][1])]
 
-                if left_outline and left_outline[0] != right_outline[-1]:
-                    outline_code += [self.interface.linear_move(left_outline[0][0],left_outline[0][1])]
+                    # draw rest of the left outline
+                    for outline in left_outline[1:]:
+                        # fill line
+                        outline_code += [self.interface.linear_move(outline[0],outline[1])]
+
+                if right_outline:
+                    if loop == 0:
+                        # only once
+                        right_outline.reverse()
+                    if not left_outline:
+                        # goto start of right outline
+                        outline_code += [self.interface.rapid_move(right_outline[0][0], right_outline[0][1])]
+                        right_outline = right_outline[1:]
+
+                    # draw right outline
+                    for outline in right_outline:
+                        # fill line
+                        outline_code += [self.interface.linear_move(outline[0],outline[1])]
+
+                    if left_outline and left_outline[0] != right_outline[-1]:
+                        outline_code += [self.interface.linear_move(left_outline[0][0],left_outline[0][1])]
 
             if left_outline or right_outline:
-                outline_code += ["\n; end outline\n"]
+                outline_code +=  [self.interface.laser_off(),"\n; end outline\n"]
                 # append gcode
                 self.outline_gcode.extend(outline_code)
 

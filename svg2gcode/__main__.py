@@ -122,6 +122,7 @@ def main() -> int:
         "pass_depth_default": 0,
         "passes_default": 1,
         "rotate_default": 0,
+        "outline_default": "",
         "fillrule_default": "nonzero",
         "colorcoded_default": "",
         "constantburn_default": True,
@@ -145,11 +146,11 @@ def main() -> int:
     parser.add_argument('--cuttingspeed', default=cfg["cuttingspeed_default"], metavar="<default:" + str(cfg["cuttingspeed_default"])+">",
         type=int, help='cutting speed in mm/min')
     parser.add_argument('--imagepower', default=cfg["imagepower_default"], metavar="<default:" +str(cfg["imagepower_default"])+ ">",
-        type=int, help="maximum laser power while drawing an image (as a rule of thumb set to 1/3 of the machine maximum for a 5W laser)")
+        type=int, help="maximum laser power while drawing an image (as a rule of thumb set to 1/3 of maximum machine power for a 5W laser)")
     parser.add_argument('--poweroffset', default=cfg["poweroffset_default"], metavar="<default:" +str(cfg["poweroffset_default"])+ ">",
         type=int, help="pixel intensity to laser power: shift power range [0-imagepower]")
     parser.add_argument('--cuttingpower', default=cfg["cuttingpower_default"], metavar="<default:" +str(cfg["cuttingpower_default"])+ ">",
-        type=int, help="sets laser power of line (path) cutting")
+        type=int, help="sets laser power while cutting, range [0-maxmachinepower]")
     parser.add_argument('--passes', default=cfg["passes_default"], metavar="<default:" +str(cfg["passes_default"])+ ">",
         type=int, help="Number of passes (iterations) for line drawings, only active when pass_depth is set")
     parser.add_argument('--pass_depth', default=cfg["pass_depth_default"], metavar="<default:" + str(cfg["pass_depth_default"])+">",
@@ -170,7 +171,8 @@ def main() -> int:
     parser.add_argument('--rotate', default=cfg["rotate_default"], metavar="<default:" +str(cfg["rotate_default"])+ ">",
         type=int, help="number of degrees to rotate")
     parser.add_argument('--splitfile', action='store_true', default=False, help='split gcode output of SVG path and image objects' )
-    parser.add_argument('--outline', action='store_true', default=False, help='generate outline of SVG path objects' )
+    parser.add_argument('--outline', action = 'store', default=cfg["outline_default"], metavar="<default:\"" + str(cfg["outline_default"])+ "\">",
+         type = str, help = "\"R<nr> S<nr> F<nr>\": draw outline R<epeat> times using S<power> and F<speed>")
     parser.add_argument('--pathcut', action='store_true', default=False, help='alway cut SVG path objects! (use laser power set with option --cuttingpower)' )
     parser.add_argument('--nofill', action='store_true', default=False, help='ignore SVG fill attribute' )
     parser.add_argument('--fillrule', action = 'store', default=cfg["fillrule_default"], metavar="<default:\"" + str(cfg["fillrule_default"])+ "\">",

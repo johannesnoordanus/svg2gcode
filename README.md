@@ -14,8 +14,13 @@ This all from one command.
 Exciting times as I have discovered that deep black laser engravings are possible on polished (stainless)steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - beam laser. Settings: speed 200mm/min and intensity 1000 (full power).<br>
 I can get incredible detail in text and excellent image quality.
 
-### Latest version 4.1.3
+### Latest version 4.1.4
 Added option ```--outline``` to generate an outline of the drawings specified by the *.svg* file. This can be used to mark the exact position of the piece to engrave.
+Usage:
+```
+svg2gcode --selfcenter --outline "R10 S5 F400" afile.svg afile.gc
+```
+This repeats the outline 5 times using laser power 5 and speed 400.
 
 ### Version 4.1 is out now!
 **svg2gcode 4.1** has improved control over the gcode end result.<br>Option ```--origin machine-x machine-y``` now sets the *lower left* of the engraving and cutting area to the machine location indicated. When set to *0 0* the engraving and cutting area will be immediately above the machine x axis and immediately to the right of the machine y axis which makes it easy to place the object to engrave.<br>
@@ -245,11 +250,12 @@ Some linux distributions use a managed environment in which you cannot install p
 
 ### Usage:
 ```
-usage: runsvg2gcode [-h] [--showimage] [--pixelsize <default:0.1>] [--imagespeed <default:800>] [--cuttingspeed <default:1000>] [--imagepower <default:300>]
-                    [--poweroffset <default:0>] [--cuttingpower <default:850>] [--passes <default:1>] [--pass_depth <default:0>] [--rapidmove <default:10>]
-                    [--noise <default:0>] [--overscan <default:0>] [--showoverscan] [--constantburn | --no-constantburn] [--selfcenter] [--origin origin-x origin-y]
-                    [--scale factor-x factor-y] [--rotate <default:0>] [--splitfile] [--outline] [--pathcut] [--nofill] [--fillrule <default:"nonzero">]
-                    [--xmaxtravel <default:300>] [--ymaxtravel <default:400>] [--color_coded <default:"">] [--fan <default:"off">] [-V]
+svg2gcode --help                                                                              
+usage: runsvg2gcode [-h] [--showimage] [--pixelsize <default:0.1>] [--imagespeed <default:800>] [--cuttingspeed <default:1000>] [--imagepower <default:300>] [--poweroffset <default:0>]
+                    [--cuttingpower <default:850>] [--passes <default:1>] [--pass_depth <default:0>] [--rapidmove <default:10>] [--noise <default:0>] [--overscan <default:0>]
+                    [--showoverscan] [--constantburn | --no-constantburn] [--selfcenter] [--origin origin-x origin-y] [--scale factor-x factor-y] [--rotate <default:0>] [--splitfile]
+                    [--outline <default:"">] [--pathcut] [--nofill] [--fillrule <default:"nonzero">] [--xmaxtravel <default:300>] [--ymaxtravel <default:400>]
+                    [--color_coded <default:"">] [--fan <default:"off">] [-V]
                     svg gcode
 
 Convert svg to gcode for GRBL v1.1 compatible diode laser engravers.
@@ -268,11 +274,11 @@ options:
   --cuttingspeed <default:1000>
                         cutting speed in mm/min
   --imagepower <default:300>
-                        maximum laser power while drawing an image (as a rule of thumb set to 1/3 of the machine maximum for a 5W laser)
+                        maximum laser power while drawing an image (as a rule of thumb set to 1/3 of maximum machine power for a 5W laser)
   --poweroffset <default:0>
                         pixel intensity to laser power: shift power range [0-imagepower]
   --cuttingpower <default:850>
-                        sets laser power of line (path) cutting
+                        sets laser power while cutting, range [0-maxmachinepower]
   --passes <default:1>  Number of passes (iterations) for line drawings, only active when pass_depth is set
   --pass_depth <default:0>
                         cutting depth in mm for one pass, only active for passes > 1
@@ -291,7 +297,8 @@ options:
                         scale svg with (factor-x,factor-y) (default not set)
   --rotate <default:0>  number of degrees to rotate
   --splitfile           split gcode output of SVG path and image objects
-  --outline             generate outline of SVG path objects
+  --outline <default:""> "R<nr> S<nr> F<nr>":
+                        draw outline R<epeat> times using S<power> and F<speed>
   --pathcut             alway cut SVG path objects! (use laser power set with option --cuttingpower)
   --nofill              ignore SVG fill attribute
   --fillrule <default:"nonzero">

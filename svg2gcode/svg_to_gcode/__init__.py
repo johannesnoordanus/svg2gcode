@@ -1,6 +1,8 @@
 """
 settings, defaults and checks
 """
+
+import re
 from typing import Any
 
 TOLERANCES 	= {"approximation": 10 ** -2, "input": 10 ** -3, "operation": 10**-6}
@@ -9,6 +11,7 @@ LASERMODE	= {"constant", "dynamic"}
 DISTANCEMODE 	= {"absolute", "incremental"}
 FILLRULE        = {"nonzero", "evenodd"}
 FAN             = {"on", "off", "on_engrave", "on_cut"}
+OUTLINE         = {"R<epeat>", "S<power>", "F<speed>"}
 SETTING 	= {
     # Machine parameters
     "laser_mode_enable", 	# boolean 		sets grlb 1.1 laser mode (set default on most laser cutters)
@@ -44,7 +47,7 @@ SETTING 	= {
     "pixel_size",               # float                 sets image pixel size (in mm)
     "showimage",                # boolean               show image used for conversion to gcode
     "splitfile",                # boolean               return SVG path objects to <filename>.<gcext> and SVG image objects to <filename>_images.<gcext>
-    "outline",                  # boolean               return outline of SVG path objects to <filename>_outline.<gcext>
+    "outline",                  # string                return outline of SVG path objects to <filename>_outline.<gcext>
     "pathcut",                  # boolean               always cut SVG path objects! use laser_power setting
     "nofill",                   # boolean               ignore SVG fill attribute
     "color_coded",              # string                color of path determines whether it is a cut or engrave
@@ -81,12 +84,24 @@ DEFAULT_SETTING 	= {
     "pixel_size":               0.1,            # laser kerf is mostly < 0.1mm
     "showimage":                False,          # default image is not shown
     "splitfile":                False,          # SVG path and image objects are emitted to one file: <filename>.<gcext>
-    "outline":                  False,          # outline of SVG path objects is emitted to: <filename>_outline.<gcext>
+    "outline":                  "",             # outline of SVG path objects is emitted to: <filename>_outline.<gcext>
     "pathcut":                  False,          # always cut SVG path objects! use laser_power setting
     "nofill":                   False,          # ignore SVG fill attribute
     "color_coded":              str,            # color of path determines whether it is a cut or engrave
     "fillrule":                 "nonzero"       # default nonzero fill rule
 }
+
+def check_outline(outline_args: str) -> dict | bool:
+    # match R<nr>, S<nr>, F<nr> for a naximum of three times ensuring R, S and F
+    # occur max 1.
+    RSF_pattern = r"(?: *(?!.*([RSF])\d+.*\1\d+)[RSF]\d+){0,4}"
+
+    fm = re.fullmatch(RSF_pattern, outline_args)
+    if fm:
+        # make dict letter to value
+        return {m[0]: int(m[1:]) for m in re.findall(r"[RSF]\d+", outline_args)}
+
+    return False
 
 def check_setting(setting: dict[str,Any] | None = None) -> bool:
 
@@ -127,7 +142,7 @@ def check_setting(setting: dict[str,Any] | None = None) -> bool:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {UNITS}")
         if key == "distance_mode" and setting[key] not in DISTANCEMODE:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {DISTANCEMODE}")
-        if key in {"showimage","splitfile","outline","pathcut","nofill","image_showoverscan"} and setting[key] not in {True,False}:
+        if key in {"showimage","splitfile","pathcut","nofill","image_showoverscan"} and setting[key] not in {True,False}:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {{True,False}}")
         if key == "fan" and setting[key] not in FAN:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {FAN}")
@@ -135,5 +150,14 @@ def check_setting(setting: dict[str,Any] | None = None) -> bool:
             raise TypeError(f"'{key}' is of type '{type(setting[key])}' but should be of type {type(1.0)} and have a value > 0.0")
         if key == "fillrule" and setting[key] not in FILLRULE:
             raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {FILLRULE}")
+        if key in {"showimage","splitfile","pathcut","nofill","image_showoverscan"} and setting[key] not in {True,False}:
+            raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one of the following: {{True,False}}")
+        if key == "outline" and setting[key]:
+            qualified_value = check_outline(setting[key])
+            if qualified_value:
+                # update value to be used in settings in _compile.py
+                setting[key] = qualified_value
+            else:
+                raise ValueError(f"Unknown '{key}' value '{setting[key]}'. Please specify one or more of the following: {OUTLINE}")
 
     return True
