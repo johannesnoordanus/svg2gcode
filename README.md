@@ -11,7 +11,7 @@ This all from one command.
 
 --
 
-Exciting times as I have discovered that deep black laser engravings are possible on polished (stainless)steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - beam laser. Settings: speed 200mm/min and intensity 1000 (full power).<br>
+Exciting times as I have discovered that deep black laser engravings are possible on polished (stainless)steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - laser beam. Settings: speed 200mm/min and intensity 1000 (full power).<br>
 I can get incredible detail in text and excellent image quality.
 
 ### Latest version 4.1.4
@@ -20,7 +20,7 @@ Usage:
 ```
 svg2gcode --selfcenter --outline "R10 S5 F400" afile.svg afile.gc
 ```
-This repeats the outline 5 times using laser power 5 and speed 400.
+This repeats the outline 10 times using laser power 5 and speed 400.
 
 ### Version 4.1 is out now!
 **svg2gcode 4.1** has improved control over the gcode end result.<br>Option ```--origin machine-x machine-y``` now sets the *lower left* of the engraving and cutting area to the machine location indicated. When set to *0 0* the engraving and cutting area will be immediately above the machine x axis and immediately to the right of the machine y axis which makes it easy to place the object to engrave.<br>
