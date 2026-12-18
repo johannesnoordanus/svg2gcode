@@ -864,7 +864,7 @@ class Compiler:
                 # skip non move lines
                 if line.start != line.end:
                     # stitch lines when the next line starts at the end of the previous line and they have the same slope
-                    if prev_line and prev_line.end == line.start and prev_line.derivative() == line.derivative():
+                    if prev_line and abs(prev_line.end - line.start) < TOLERANCES["operation"] and abs(prev_line.derivative() - line.derivative()) < TOLERANCES["operation"]:
                         new_line = Line(prev_line.start, line.end)
                         straight_chain.set(-1, new_line)
                         prev_line = new_line
@@ -1261,7 +1261,7 @@ class Compiler:
                 line_chain.extend(approximation)
 
                 # stitch chains when the next chain starts at the end of the previous chain
-                if len(named_paths[curve_name_id]) and named_paths[curve_name_id][-1].get(-1).end == line_chain.get(0).start:
+                if len(named_paths[curve_name_id]) and abs(named_paths[curve_name_id][-1].get(-1).end - line_chain.get(0).start) < TOLERANCES["operation"]:
                     named_paths[curve_name_id][-1].extend(line_chain)
                 else:
                     # add line segments to curves having this id
