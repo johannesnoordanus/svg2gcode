@@ -40,18 +40,38 @@ class Gcode(Interface):
     def set_machine_parameters(self, params):
         self._machine_params = params
 
+    """
+        GRBL 1.1 modes and defaults:
+        Modal Group                     | Member Words
+        --------------------------------|----------------------------------------------------------
+        Motion Mode	                | G0 (default), G1, G2, G3, G38.2, G38.3, G38.4, G38.5, G80
+        Coordinate System Select        | G54 (default), G55, G56, G57, G58, G59
+        Plane Select	                | G17 (default), G18, G19
+        Distance Mode                   | G90 (default), G91
+        Arc IJK Distance Mode	        | G91.1 (default)
+        Feed Rate Mode	                | G93, G94 (default)
+        Units Mode	                | G20, G21 (default)
+        Cutter Radius Compensation      | G40 (default)
+        Tool Length Offset              | G43.1, G49 (default)
+        Program Mode                    | M0 (default), M1, M2, M30
+        Spindle State                   | M3, M4, M5 (default)
+        Coolant State                   | M7, M8, M9 (default)
+        Override Control                | M56
+    """
+
     def code_initialize(self):
-        # default G0 (rapid movement), G17 (select XY plane), G40 (turn cutter compensation off), G54 (use machine coordinate system 1)
-        # G94 (set Feed rate to 'unit'/min)
-        # note that G0 mode hase a machine defined movement speed ('Feed Rate') and is the default motion mode upon power up and reset.
-        # note that some or all gcodes above might be machine defaults, this is to make sure they are
+        # Set initial machine state.
+        # Note gcode 1.1 modes below are default upon machine initialisation (see defaults above),
+        # but are set to make sure they are after a previous job.
+        # Note that distance mode G90 is set by default upon machine initialisation, but can
+        # be set/changed later on via this interface.
+        # Unit mode G21 (mm) is set by default and can also be changed later on via this interface.
         return ("\n; Machine settings:\n"
-                ";    rapid movement,\n"
-                ";    XY plane,\n"
-                ";    cutter compensation off,\n"
-                ";    coordinate system 1,\n"
-                ";    move 'unit'/min\n"
-                "G0 G17 G40 G54 G94\n")
+                "; G17: XY plane selection for arcs (vs. G18 XZ, G19 YZ),\n"
+                "; G54: Primary work coordinate system,\n"
+                "; G94: Units-per-minute feed rate mode,\n"
+                "; G00: Rapid positioning mode\n"
+                "G17 G54 G94 G00\n")
 
     def set_movement_speed(self, speed):
         self._next_speed = speed
