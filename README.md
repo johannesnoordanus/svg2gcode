@@ -10,9 +10,15 @@ This all from one command.
 *svg2gcode* makes use of library *image2gcode* for bitmap conversion to gcode and an updated and corrected version of library *SvgToGcode* for parsing (reading, interpreting) vector graphics files.<sup>(1)</sup>.
 
 --
+<p align="center">
+  <img src="https://github.com/johannesnoordanus/svg2gcode/blob/main/svg2gcode/svg_examples/A2_tag.png?raw=true" alt="Dog tag" width="320">
+  <img src="https://github.com/johannesnoordanus/svg2gcode/blob/main/svg2gcode/svg_examples/A_tag.png?raw=true" alt="Dog tag other side" width="300">
+  <img src="https://github.com/johannesnoordanus/svg2gcode/blob/main/svg2gcode/svg_examples/K_tag.png?raw=true" alt="Another dog tag" width="360">
+</p>
 
-Exciting times as I have discovered that deep black laser engravings are possible on polished (stainless)steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - laser beam. Settings: speed 200mm/min and intensity 1000 (full power).<br>
-I can get incredible detail in text and excellent image quality.
+Exciting times as I have discovered that deep black laser engravings are possible on polished stainless steel using a 10W 0.08 mm<sup>2</sup> - practically 0.1 mm<sup>2</sup> - laser beam. Settings: speed 150 - 200 mm/min and intensity 1000 (full power).<br>
+I can get incredible detail in text and vector graphics and excellent image quality.
+The engraving is permanent and very durable due to an annealing effect - caused by extreme heat of the laser.
 
 ### Latest version 4.1.4
 Added option ```--outline``` to generate an outline of the drawings specified by the *.svg* file. This can be used to mark the exact position of the piece to engrave.
